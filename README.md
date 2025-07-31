@@ -1,11 +1,11 @@
-# Todo App POC - Cloud Enabled
+# Todo App POC - Message-Based Salesforce Integration
 
-A proof-of-concept todo list application with external database storage and cloud persistence, designed for AI-enhanced development approach demonstration and Salesforce Community integration.
+A proof-of-concept todo list application designed for iframe embedding in Salesforce Communities with message-based communication, external database storage, and cloud persistence.
 
-## Features
+## 🚀 Key Features
 
 - ✅ **Full CRUD Operations**: Create, Read, Update, Delete todos
-- ☁️ **Cloud Database Storage**: PostgreSQL database via Supabase
+- ☁️ **Cloud Database Storage**: PostgreSQL database via Supabase with multi-tenancy
 - 💾 **Smart Fallback**: Automatic fallback to local storage when offline
 - 🔄 **Data Migration**: Sync existing local data to cloud
 - 🎯 **Filtering**: View All, Active, or Completed todos
@@ -13,6 +13,11 @@ A proof-of-concept todo list application with external database storage and clou
 - 📱 **Responsive Design**: Mobile-friendly interface
 - ⚡ **Vanilla JavaScript**: No framework dependencies for easy integration
 - 🔗 **Real-time Ready**: Architecture prepared for real-time updates
+- 📡 **Message-Based Communication**: PostMessage API for secure iframe integration
+- 🏢 **Multi-Tenant**: Company and user context isolation
+- 🔒 **Security**: CSP headers and origin validation for iframe safety
+- 📊 **Analytics**: Built-in event tracking and state reporting
+- 🎨 **Theme Integration**: Dynamic theming support for Salesforce branding
 
 ## Quick Start
 
@@ -26,17 +31,44 @@ A proof-of-concept todo list application with external database storage and clou
 2. Configure your Supabase database credentials
 3. Enjoy cloud synchronization across devices!
 
-## Architecture
+### Option 3: Salesforce Integration Testing
+1. Open [`test-iframe.html`](test-iframe.html) to simulate iframe embedding
+2. Test message-based communication and context passing
+3. Follow [`SALESFORCE_INTEGRATION.md`](SALESFORCE_INTEGRATION.md) for full integration
 
+## 🏗️ Architecture
+
+### Message-Based Integration Architecture
 ```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Frontend      │    │   Database       │    │   Cloud Storage │
-│   (Vanilla JS)  │◄──►│   (Supabase)     │◄──►│   (Future)      │
-│                 │    │   PostgreSQL     │    │                 │
-│   - UI/UX       │    │   - CRUD Ops     │    │   - File Upload │
-│   - Local Cache │    │   - Real-time    │    │   - Assets      │
-│   - Offline     │    │   - RLS          │    │   - Backups     │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
+┌─────────────────────────────┐    ┌─────────────────────────────┐
+│    Salesforce Community     │    │     External Todo App       │
+│                             │    │                             │
+│  ┌─────────────────────────┐ │    │ ┌─────────────────────────┐ │
+│  │   Lightning Web         │ │    │ │   Message Handler       │ │
+│  │   Component (LWC)       │◄┼────┼►│   - Context Management  │ │
+│  │                         │ │    │ │   - Event Communication │ │
+│  │ - User Context          │ │    │ │   - Auto Resize         │ │
+│  │ - Company Context       │ │    │ └─────────────────────────┘ │
+│  │ - Iframe Container      │ │    │                             │
+│  │ - Message Handling      │ │    │ ┌─────────────────────────┐ │
+│  └─────────────────────────┘ │    │ │   Todo App              │ │
+│                             │    │ │   - Multi-tenant Data   │ │
+│                             │    │ │   - Cloud Persistence   │ │
+│                             │    │ │   - Offline Fallback    │ │
+└─────────────────────────────┘    │ └─────────────────────────┘ │
+                                   └─────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│                    Database Layer                                │
+│  ┌─────────────────┐    ┌──────────────────┐    ┌─────────────┐ │
+│  │   Frontend      │    │   Database       │    │   Storage   │ │
+│  │   (Vanilla JS)  │◄──►│   (Supabase)     │◄──►│   (Future)  │ │
+│  │                 │    │   PostgreSQL     │    │             │ │
+│  │ - Message API   │    │   - Multi-tenant │    │ - Files     │ │
+│  │ - Local Cache   │    │   - RLS          │    │ - Assets    │ │
+│  │ - Offline       │    │   - Real-time    │    │ - Backups   │ │
+│  └─────────────────┘    └──────────────────┘    └─────────────┘ │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ## Salesforce Integration Ready
@@ -53,18 +85,23 @@ This app is built with Salesforce Community integration in mind:
 
 ```
 todo-app-poc/
-├── index.html          # Main HTML structure with cloud integration
+├── index.html                    # Main HTML structure with cloud integration
+├── test-iframe.html             # Iframe embedding test page
 ├── css/
-│   └── styles.css      # SLDS-compatible styling + cloud UI states
+│   └── styles.css               # SLDS-compatible styling + cloud UI states
 ├── js/
-│   ├── config.js       # Supabase configuration
-│   ├── database.js     # Database service with fallback logic
-│   └── app.js         # Core application logic (cloud-enabled)
-├── schema.sql          # Database schema for Supabase
-├── SETUP.md           # Detailed cloud setup instructions
-├── .env.example       # Environment variables template
-├── .gitignore         # Git ignore patterns
-└── assets/            # Future assets (images, icons)
+│   ├── config.js                # Supabase configuration
+│   ├── messageHandler.js        # PostMessage API communication
+│   ├── database.js              # Database service with multi-tenant support
+│   └── app.js                  # Core application logic (message-enabled)
+├── schema.sql                   # Multi-tenant database schema for Supabase
+├── SETUP.md                    # Detailed cloud setup instructions
+├── SALESFORCE_INTEGRATION.md   # Complete Salesforce integration guide
+├── vercel.json                 # Vercel deployment configuration with CSP
+├── _headers                    # Netlify headers configuration
+├── .env.example               # Environment variables template
+├── .gitignore                 # Git ignore patterns
+└── assets/                    # Future assets (images, icons)
 ```
 
 ## Core Functionality

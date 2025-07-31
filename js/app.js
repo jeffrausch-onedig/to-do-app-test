@@ -3,12 +3,17 @@ class TodoApp {
         this.todos = [];
         this.filter = 'all';
         this.db = new DatabaseService();
+        this.messageHandler = new MessageHandler();
         this.isLoading = false;
+        this.context = {};
         this.init();
     }
 
     async init() {
         this.showLoading(true);
+        
+        // Set up message handling
+        this.setupMessageHandling();
         
         // Initialize database connection
         const dbConnected = await this.db.init();
@@ -29,6 +34,32 @@ class TodoApp {
         this.bindEvents();
         this.render();
         this.showLoading(false);
+
+        // Send analytics for app load
+        this.messageHandler.sendAnalytics('app_loaded', {
+            dbConnected,
+            isEmbedded: this.messageHandler.context.isEmbedded
+        });
+    }
+
+    setupMessageHandling() {
+        // Listen for context changes from Salesforce
+        this.messageHandler.on('context_changed', (data) => {
+            this.handleContextChange(data.newContext);
+        });
+
+        // Listen for refresh requests from parent
+        this.messageHandler.on('refresh_requested', () => {
+            this.refreshData();
+        });
+
+        // Listen for theme changes
+        this.messageHandler.on('theme_changed', (themeData) => {
+            this.applyTheme(themeData);
+        });
+
+        // Store current context
+        this.context = this.messageHandler.getContext();
     }
 
     bindEvents() {
@@ -64,13 +95,18 @@ class TodoApp {
         };
 
         try {
-            const newTodo = await this.db.createTodo(todoData);
+            const newTodo = await this.db.createTodo(todoData, this.context);
             this.todos.push(newTodo);
             input.value = '';
             this.render();
+            
+            // Send analytics and state update
+            this.messageHandler.sendAnalytics('todo_created', { todoId: newTodo.id });
+            this.sendStateUpdate();
         } catch (error) {
             console.error('Error adding todo:', error);
             this.showError('Failed to add todo');
+            this.messageHandler.sendError(error);
         } finally {
             this.showLoading(false);
         }
@@ -254,11 +290,83 @@ class TodoApp {
 
     async loadTodos() {
         try {
-            this.todos = await this.db.getTodos();
+            this.todos = await this.db.getTodos(this.context);
         } catch (error) {
             console.error('Error loading todos:', error);
             this.todos = [];
+            this.messageHandler.sendError(error);
         }
+    }
+
+    async handleContextChange(newContext) {
+        console.log('Context changed, reloading todos for:', newContext);
+        
+        this.context = newContext;
+        this.showLoading(true);
+        
+        try {
+            await this.loadTodos();
+            this.render();
+            
+            // Update connection status based on context
+            if (newContext.companyId && newContext.userId) {
+                this.updateConnectionStatus('connected', 
+                    `Connected as ${newContext.userId} in company ${newContext.companyId}`);
+            }
+            
+            this.messageHandler.sendAnalytics('context_changed', {
+                companyId: newContext.companyId,
+                userId: newContext.userId
+            });
+        } catch (error) {
+            console.error('Error handling context change:', error);
+            this.messageHandler.sendError(error);
+        } finally {
+            this.showLoading(false);
+        }
+    }
+
+    async refreshData() {
+        console.log('Refreshing data requested by parent');
+        this.showLoading(true);
+        
+        try {
+            await this.loadTodos();
+            this.render();
+            this.messageHandler.sendAnalytics('data_refreshed');
+        } catch (error) {
+            console.error('Error refreshing data:', error);
+            this.messageHandler.sendError(error);
+        } finally {
+            this.showLoading(false);
+        }
+    }
+
+    applyTheme(themeData) {
+        console.log('Applying theme:', themeData);
+        
+        if (themeData.primaryColor) {
+            document.documentElement.style.setProperty('--primary-color', themeData.primaryColor);
+        }
+        
+        if (themeData.backgroundColor) {
+            document.documentElement.style.setProperty('--background-color', themeData.backgroundColor);
+        }
+        
+        if (themeData.textColor) {
+            document.documentElement.style.setProperty('--text-color', themeData.textColor);
+        }
+    }
+
+    sendStateUpdate() {
+        const state = {
+            totalTodos: this.todos.length,
+            completedTodos: this.todos.filter(t => t.completed).length,
+            activeTodos: this.todos.filter(t => !t.completed).length,
+            currentFilter: this.filter
+        };
+        
+        this.messageHandler.sendStateUpdate(state);
     }
 
     async syncLocalDataIfNeeded() {

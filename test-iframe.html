@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salesforce Iframe Integration Test</title>
+    <style>
+        body {
+            font-family: 'Salesforce Sans', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f4f6f9;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #0176d3;
+            color: white;
+            padding: 20px;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        
+        .controls {
+            padding: 20px;
+            border-bottom: 1px solid #e5e5e5;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .control-group label {
+            font-weight: bold;
+            font-size: 12px;
+            color: #706e6b;
+        }
+        
+        .control-group input, .control-group select {
+            padding: 8px;
+            border: 1px solid #d8dde6;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .btn {
+            background: #0176d3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            align-self: flex-end;
+        }
+        
+        .btn:hover {
+            background: #014486;
+        }
+        
+        .btn.secondary {
+            background: #706e6b;
+        }
+        
+        .btn.secondary:hover {
+            background: #514f4d;
+        }
+        
+        .iframe-container {
+            position: relative;
+            width: 100%;
+            min-height: 500px;
+        }
+        
+        .iframe-container iframe {
+            width: 100%;
+            border: none;
+            display: block;
+        }
+        
+        .messages {
+            padding: 20px;
+            background: #fafaf9;
+            border-top: 1px solid #e5e5e5;
+        }
+        
+        .messages h3 {
+            margin-top: 0;
+            color: #0176d3;
+        }
+        
+        .message-log {
+            background: white;
+            border: 1px solid #d8dde6;
+            border-radius: 4px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        
+        .message-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-radius: 3px;
+        }
+        
+        .message-entry.sent {
+            background: #e8f4fd;
+            border-left: 3px solid #0176d3;
+        }
+        
+        .message-entry.received {
+            background: #f0f9ff;
+            border-left: 3px solid #4caf50;
+        }
+        
+        .message-timestamp {
+            color: #706e6b;
+            font-size: 10px;
+        }
+        
+        .height-display {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Salesforce Todo App Integration Test</h1>
+            <p>Test the message-based communication between Salesforce and the Todo App</p>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>Company ID</label>
+                <input type="text" id="companyId" value="acme_corp_001" placeholder="Enter company ID">
+            </div>
+            
+            <div class="control-group">
+                <label>User ID</label>
+                <input type="text" id="userId" value="john.doe@acme.com" placeholder="Enter user ID">
+            </div>
+            
+            <div class="control-group">
+                <label>User Role</label>
+                <select id="userRole">
+                    <option value="standard_user">Standard User</option>
+                    <option value="admin">Admin</option>
+                    <option value="manager">Manager</option>
+                </select>
+            </div>
+            
+            <button class="btn" onclick="sendContext()">Send Context</button>
+            <button class="btn secondary" onclick="refreshApp()">Refresh App</button>
+            <button class="btn secondary" onclick="clearMessages()">Clear Log</button>
+        </div>
+        
+        <div class="iframe-container">
+            <div class="height-display" id="heightDisplay">Height: 500px</div>
+            <iframe 
+                id="todoIframe"
+                src="index.html"
+                height="500"
+                title="Todo App">
+            </iframe>
+        </div>
+        
+        <div class="messages">
+            <h3>📨 Message Communication Log</h3>
+            <div class="message-log" id="messageLog"></div>
+        </div>
+    </div>
+
+    <script>
+        let messageCount = 0;
+        
+        // Listen for messages from the iframe
+        window.addEventListener('message', (event) => {
+            // In a real Salesforce environment, you'd validate the origin
+            // For testing, we'll accept messages from the same origin
+            if (event.origin !== window.location.origin) {
+                console.warn('Message from different origin:', event.origin);
+                return;
+            }
+            
+            logMessage('received', event.data);
+            handleMessage(event.data);
+        });
+        
+        function handleMessage(data) {
+            const { action, height, state, error } = data;
+            
+            switch (action) {
+                case 'app_ready':
+                    console.log('Todo App is ready');
+                    // Auto-send context when app is ready
+                    setTimeout(sendContext, 1000);
+                    break;
+                    
+                case 'resize':
+                    updateIframeHeight(height);
+                    break;
+                    
+                case 'state_update':
+                    console.log('App state updated:', state);
+                    break;
+                    
+                case 'error':
+                    console.error('Error from Todo App:', error);
+                    break;
+                    
+                case 'analytics':
+                    console.log('Analytics event:', data);
+                    break;
+            }
+        }
+        
+        function sendContext() {
+            const iframe = document.getElementById('todoIframe');
+            const context = {
+                action: 'set_context',
+                data: {
+                    companyId: document.getElementById('companyId').value,
+                    userId: document.getElementById('userId').value,
+                    userRole: document.getElementById('userRole').value,
+                    sessionToken: 'test_session_' + Date.now()
+                }
+            };
+            
+            iframe.contentWindow.postMessage(context, window.location.origin);
+            logMessage('sent', context);
+        }
+        
+        function refreshApp() {
+            const iframe = document.getElementById('todoIframe');
+            const message = { action: 'refresh_data' };
+            
+            iframe.contentWindow.postMessage(message, window.location.origin);
+            logMessage('sent', message);
+        }
+        
+        function updateIframeHeight(height) {
+            const iframe = document.getElementById('todoIframe');
+            const newHeight = Math.max(height, 300);
+            
+            iframe.height = newHeight;
+            document.getElementById('heightDisplay').textContent = `Height: ${newHeight}px`;
+        }
+        
+        function logMessage(type, data) {
+            const log = document.getElementById('messageLog');
+            const entry = document.createElement('div');
+            entry.className = `message-entry ${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            const messageData = JSON.stringify(data, null, 2);
+            
+            entry.innerHTML = `
+                <div class="message-timestamp">[${timestamp}] ${type.toUpperCase()}</div>
+                <pre>${messageData}</pre>
+            `;
+            
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+            
+            messageCount++;
+        }
+        
+        function clearMessages() {
+            document.getElementById('messageLog').innerHTML = '';
+            messageCount = 0;
+        }
+        
+        // Send initial context after page load
+        window.addEventListener('load', () => {
+            console.log('Test page loaded - iframe should be ready soon');
+        });
+    </script>
+</body>
+</html>

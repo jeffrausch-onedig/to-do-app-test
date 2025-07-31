@@ -1,11 +1,13 @@
 -- Supabase Todo App Schema
 -- Run this SQL in your Supabase SQL editor to set up the database
 
--- Create the todos table
+-- Create the todos table with multi-tenant support
 CREATE TABLE IF NOT EXISTS public.todos (
     id BIGSERIAL PRIMARY KEY,
     text TEXT NOT NULL,
     completed BOOLEAN DEFAULT FALSE,
+    company_id TEXT,
+    user_id TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -35,13 +37,16 @@ CREATE POLICY "Allow all operations on todos" ON public.todos
     USING (true)
     WITH CHECK (true);
 
--- Create an index for better performance
+-- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_todos_created_at ON public.todos(created_at);
 CREATE INDEX IF NOT EXISTS idx_todos_completed ON public.todos(completed);
+CREATE INDEX IF NOT EXISTS idx_todos_company_id ON public.todos(company_id);
+CREATE INDEX IF NOT EXISTS idx_todos_user_id ON public.todos(user_id);
+CREATE INDEX IF NOT EXISTS idx_todos_company_user ON public.todos(company_id, user_id);
 
 -- Insert some sample data (optional)
-INSERT INTO public.todos (text, completed) VALUES 
-    ('Set up Supabase database', true),
-    ('Configure authentication', false),
-    ('Deploy to production', false)
+INSERT INTO public.todos (text, completed, company_id, user_id) VALUES 
+    ('Set up Supabase database', true, 'demo_company', 'demo_user'),
+    ('Configure Salesforce integration', false, 'demo_company', 'demo_user'),
+    ('Deploy to production', false, 'demo_company', 'demo_user')
 ON CONFLICT DO NOTHING;

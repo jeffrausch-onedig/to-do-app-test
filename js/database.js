@@ -37,17 +37,28 @@ class DatabaseService {
         }
     }
 
-    // Get all todos for current user
-    async getTodos() {
+    // Get all todos for current user/company context
+    async getTodos(context = {}) {
         if (!this.isInitialized || this.fallbackToLocalStorage) {
-            return this.getLocalTodos();
+            return this.getLocalTodos(context);
         }
 
         try {
-            const { data, error } = await this.supabase
+            let query = this.supabase
                 .from(window.DB_CONFIG.todosTable)
-                .select('*')
-                .order('created_at', { ascending: true });
+                .select('*');
+
+            // Apply company filter if companyId is provided
+            if (context.companyId) {
+                query = query.eq('company_id', context.companyId);
+            }
+
+            // Apply user filter if userId is provided
+            if (context.userId) {
+                query = query.eq('user_id', context.userId);
+            }
+
+            const { data, error } = await query.order('created_at', { ascending: true });
 
             if (error) throw error;
             
@@ -55,28 +66,40 @@ class DatabaseService {
                 id: todo.id.toString(),
                 text: todo.text,
                 completed: todo.completed,
-                createdAt: new Date(todo.created_at).toISOString()
+                createdAt: new Date(todo.created_at).toISOString(),
+                companyId: todo.company_id,
+                userId: todo.user_id
             }));
         } catch (error) {
             console.error('Error fetching todos:', error);
-            return this.getLocalTodos();
+            return this.getLocalTodos(context);
         }
     }
 
-    // Create new todo
-    async createTodo(todoData) {
+    // Create new todo with context
+    async createTodo(todoData, context = {}) {
         if (!this.isInitialized || this.fallbackToLocalStorage) {
-            return this.createLocalTodo(todoData);
+            return this.createLocalTodo(todoData, context);
         }
 
         try {
+            const insertData = {
+                text: todoData.text,
+                completed: todoData.completed,
+                created_at: todoData.createdAt
+            };
+
+            // Add context fields if provided
+            if (context.companyId) {
+                insertData.company_id = context.companyId;
+            }
+            if (context.userId) {
+                insertData.user_id = context.userId;
+            }
+
             const { data, error } = await this.supabase
                 .from(window.DB_CONFIG.todosTable)
-                .insert([{
-                    text: todoData.text,
-                    completed: todoData.completed,
-                    created_at: todoData.createdAt
-                }])
+                .insert([insertData])
                 .select();
 
             if (error) throw error;
@@ -86,11 +109,13 @@ class DatabaseService {
                 id: newTodo.id.toString(),
                 text: newTodo.text,
                 completed: newTodo.completed,
-                createdAt: new Date(newTodo.created_at).toISOString()
+                createdAt: new Date(newTodo.created_at).toISOString(),
+                companyId: newTodo.company_id,
+                userId: newTodo.user_id
             };
         } catch (error) {
             console.error('Error creating todo:', error);
-            return this.createLocalTodo(todoData);
+            return this.createLocalTodo(todoData, context);
         }
     }
 
@@ -162,21 +187,36 @@ class DatabaseService {
         }
     }
 
-    // Fallback methods for localStorage
-    getLocalTodos() {
-        const todos = localStorage.getItem('todos');
+    // Fallback methods for localStorage with context support
+    getLocalTodos(context = {}) {
+        const storageKey = this.getLocalStorageKey(context);
+        const todos = localStorage.getItem(storageKey);
         return todos ? JSON.parse(todos) : [];
     }
 
-    createLocalTodo(todoData) {
-        const todos = this.getLocalTodos();
+    createLocalTodo(todoData, context = {}) {
+        const todos = this.getLocalTodos(context);
         const newTodo = {
             ...todoData,
-            id: Date.now().toString()
+            id: Date.now().toString(),
+            companyId: context.companyId || null,
+            userId: context.userId || null
         };
         todos.push(newTodo);
-        localStorage.setItem('todos', JSON.stringify(todos));
+        const storageKey = this.getLocalStorageKey(context);
+        localStorage.setItem(storageKey, JSON.stringify(todos));
         return newTodo;
+    }
+
+    getLocalStorageKey(context = {}) {
+        if (context.companyId && context.userId) {
+            return `todos_${context.companyId}_${context.userId}`;
+        } else if (context.companyId) {
+            return `todos_company_${context.companyId}`;
+        } else if (context.userId) {
+            return `todos_user_${context.userId}`;
+        }
+        return 'todos';
     }
 
     updateLocalTodo(id, updates) {
