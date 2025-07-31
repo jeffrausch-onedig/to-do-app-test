@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App POC - Cloud Enabled</title>
+    <link rel="stylesheet" href="css/styles.css">
+    
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="slds-scope">
+        <div class="todo-container">
+            <header class="todo-header">
+                <h1 class="slds-text-heading_large">Todo App POC</h1>
+                <p class="slds-text-body_regular">Cloud-Enabled with Supabase Integration</p>
+                <div id="connection-status" class="connection-status">
+                    <span class="status-indicator"></span>
+                    <span class="status-text">Connecting...</span>
+                </div>
+            </header>
+
+            <div class="todo-input-section">
+                <div class="slds-form-element">
+                    <label class="slds-form-element__label" for="todo-input">Add New Todo</label>
+                    <div class="slds-form-element__control">
+                        <input type="text" id="todo-input" class="slds-input" placeholder="Enter your todo item...">
+                    </div>
+                </div>
+                <button id="add-todo-btn" class="slds-button slds-button_brand">Add Todo</button>
+            </div>
+
+            <div class="todo-filters">
+                <button class="filter-btn slds-button slds-button_neutral active" data-filter="all">All</button>
+                <button class="filter-btn slds-button slds-button_neutral" data-filter="active">Active</button>
+                <button class="filter-btn slds-button slds-button_neutral" data-filter="completed">Completed</button>
+            </div>
+
+            <div class="todo-list-container">
+                <ul id="todo-list" class="slds-list_vertical slds-has-dividers_around-space"></ul>
+            </div>
+
+            <div class="todo-stats">
+                <span id="todo-count" class="slds-text-body_small">0 items</span>
+                <button id="clear-completed" class="slds-button slds-button_destructive slds-button_small">Clear Completed</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Modules -->
+    <script src="js/config.js"></script>
+    <script src="js/database.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
